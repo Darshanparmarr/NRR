@@ -6,10 +6,13 @@ import {
   SectionTitle,
   Field,
   TextInput,
+  NumberInput,
   Select,
   Button,
-  NRRValue,
+  ACCENTS,
+  TeamBadge,
 } from './ui.jsx';
+import { BallIcon, BatIcon, TrophyIcon, EmptyNets } from '../assets.jsx';
 import {
   tournamentNRR,
   validateInnings,
@@ -23,9 +26,6 @@ const uid = () =>
     ? crypto.randomUUID()
     : `id-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 
-const ACCENT_A = { band: 'bg-gradient-to-r from-pitch-700 to-pitch-600', dot: 'bg-pitch-500' };
-const ACCENT_B = { band: 'bg-gradient-to-r from-sky-700 to-sky-600', dot: 'bg-sky-500' };
-
 const STATUSES = ['Completed', 'No Result', 'Abandoned'];
 
 export default function Tournament({ state, setState }) {
@@ -33,12 +33,21 @@ export default function Tournament({ state, setState }) {
   const fileRef = useRef(null);
 
   const standings = useMemo(() => {
-    // Matches store the friendly UI shape; convert to the calc shape on the fly.
-    const calcMatches = matches.map((m) => ({
-      ...m,
-      inningsA: toCalc(m.inningsA),
-      inningsB: toCalc(m.inningsB),
-    }));
+    // Matches store the friendly UI shape; convert to the calc shape on the
+    // fly. Completed matches with unparsable innings (e.g. from a hand-edited
+    // import file) are skipped rather than crashing the whole table.
+    const calcMatches = matches
+      .filter(
+        (m) =>
+          m.status !== 'Completed' ||
+          (validateInnings(toValidate(m.inningsA)).length === 0 &&
+            validateInnings(toValidate(m.inningsB)).length === 0)
+      )
+      .map((m) => ({
+        ...m,
+        inningsA: toCalc(m.inningsA),
+        inningsB: toCalc(m.inningsB),
+      }));
     return tournamentNRR(teams, calcMatches, points);
   }, [teams, matches, points]);
 
@@ -106,37 +115,55 @@ export default function Tournament({ state, setState }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-2">
         {/* Teams */}
         <Card className="p-5">
-          <SectionTitle sub="Add the teams competing in the tournament.">
-            Teams
-          </SectionTitle>
+          <div className="flex items-start gap-2.5">
+            <BatIcon className="mt-0.5 h-7 w-7 shrink-0" />
+            <SectionTitle sub="Every great rivalry starts with a squad list.">
+              Teams
+            </SectionTitle>
+          </div>
           <div className="flex gap-2">
             <TextInput
               value={newTeam}
-              placeholder="Team name"
+              placeholder="e.g. Mumbai Mavericks"
+              aria-label="New team name"
               onChange={(e) => setNewTeam(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addTeam()}
             />
             <Button onClick={addTeam} className="shrink-0">
-              Add
+              Add team
             </Button>
           </div>
           {teams.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-400">No teams yet.</p>
+            <div className="mt-5 flex flex-col items-center gap-1 pb-2 text-center">
+              <EmptyNets className="h-20 w-auto" />
+              <p className="text-sm font-medium text-slate-500">
+                The dressing room is empty
+              </p>
+              <p className="text-xs text-slate-400">
+                Add your first team and get the season under way!
+              </p>
+            </div>
           ) : (
             <ul className="mt-4 space-y-1.5">
               {teams.map((t) => (
                 <li
                   key={t.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"
+                  className="group flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-sm transition hover:border-pitch-200 hover:bg-pitch-50"
                 >
-                  <span className="font-medium text-slate-700">{t.name}</span>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <TeamBadge name={t.name} className="h-7 w-7 text-[10px]" />
+                    <span className="truncate font-semibold text-slate-700">
+                      {t.name}
+                    </span>
+                  </span>
                   <button
                     onClick={() => removeTeam(t.id)}
-                    className="text-xs text-red-500 hover:text-red-700"
+                    className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-50 hover:text-red-700"
                     title="Remove team and its matches"
+                    aria-label={`Remove ${t.name} and its matches`}
                   >
                     Remove
                   </button>
@@ -148,7 +175,12 @@ export default function Tournament({ state, setState }) {
 
         {/* Points config + data IO */}
         <Card className="p-5">
-          <SectionTitle sub="Points awarded per outcome.">Scoring</SectionTitle>
+          <div className="flex items-start gap-2.5">
+            <BallIcon className="mt-0.5 h-7 w-7 shrink-0" />
+            <SectionTitle sub="Points per outcome — tune them to your league's rules.">
+              Scoring
+            </SectionTitle>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             {[
               ['win', 'Win'],
@@ -157,10 +189,8 @@ export default function Tournament({ state, setState }) {
               ['noResult', 'No Result'],
             ].map(([key, label]) => (
               <Field key={key} label={label}>
-                <TextInput
-                  type="number"
+                <NumberInput
                   value={points[key]}
-                  className="font-mono"
                   onChange={(e) =>
                     setState({
                       ...state,
@@ -190,28 +220,34 @@ export default function Tournament({ state, setState }) {
               onChange={importJSON}
             />
           </div>
+          <p className="mt-2 text-center text-[11px] text-slate-400">
+            Take the whole tournament with you — scorebook included.
+          </p>
         </Card>
-
-        {/* Add match */}
-        <AddMatch
-          teams={teams}
-          onAdd={(match) => setState({ ...state, matches: [...matches, match] })}
-        />
       </div>
+
+      {/* Add match */}
+      <AddMatch
+        teams={teams}
+        onAdd={(match) => setState({ ...state, matches: [...matches, match] })}
+      />
 
       {/* Points table */}
       <Card className="overflow-hidden">
-        <div className="border-b border-pitch-100 p-5">
-          <SectionTitle sub="Cumulative (aggregate) NRR across all completed matches — sorted by points, then NRR.">
-            Points Table
-          </SectionTitle>
+        <div className="border-b border-pitch-100 p-5 pb-1">
+          <div className="flex items-start gap-3">
+            <TrophyIcon className="mt-0.5 h-9 w-9 shrink-0 animate-glow-pulse" />
+            <SectionTitle sub="Cumulative (aggregate) NRR across all completed matches — sorted by points, then NRR.">
+              Points Table
+            </SectionTitle>
+          </div>
         </div>
         <PointsTable standings={standings} hasMatches={matches.length > 0} />
       </Card>
 
       {/* Matches list */}
       <Card className="p-5">
-        <SectionTitle sub="Edit results or remove matches — the table recomputes live.">
+        <SectionTitle sub="Edit results or remove matches — the table recomputes live. Howzat!">
           Matches ({matches.length})
         </SectionTitle>
         <MatchList
@@ -226,7 +262,6 @@ export default function Tournament({ state, setState }) {
               matches: matches.map((m) => (m.id === updated.id ? updated : m)),
             })
           }
-          teams={teams}
         />
       </Card>
     </div>
@@ -234,11 +269,43 @@ export default function Tournament({ state, setState }) {
 }
 
 // ---------------------------------------------------------------------------
+/** NRR rendered as a tinted pill: green positive, red negative, slate null/0. */
+function NRRPill({ value }) {
+  const finite = value !== null && value !== undefined && Number.isFinite(value);
+  const tone = !finite
+    ? 'bg-slate-100 text-slate-400'
+    : value > 0
+    ? 'bg-pitch-100 text-pitch-800'
+    : value < 0
+    ? 'bg-red-100 text-red-700'
+    : 'bg-slate-100 text-slate-600';
+  return (
+    <span
+      className={`inline-block min-w-[4.5rem] rounded-full px-2.5 py-1 text-center font-score text-xs font-bold tabular-nums ${tone}`}
+    >
+      {formatNRR(value)}
+    </span>
+  );
+}
+
+/** Medal-style rank chips: gold, silver, bronze, then plain. */
+const RANK_CHIPS = [
+  'bg-gradient-to-b from-gold-200 to-gold-500 text-night-900 shadow-sm',
+  'bg-gradient-to-b from-slate-100 to-slate-300 text-slate-700 shadow-sm',
+  'bg-gradient-to-b from-orange-200 to-orange-400 text-orange-900 shadow-sm',
+];
+
 function PointsTable({ standings, hasMatches }) {
   if (standings.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-slate-400">
-        Add teams to build the points table.
+      <div className="flex flex-col items-center gap-1 p-10 text-center">
+        <EmptyNets className="h-24 w-auto" />
+        <p className="text-sm font-medium text-slate-500">
+          No teams in the competition yet.
+        </p>
+        <p className="text-xs text-slate-400">
+          Add a couple of squads above — the trophy polishes itself in the meantime.
+        </p>
       </div>
     );
   }
@@ -246,16 +313,16 @@ function PointsTable({ standings, hasMatches }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="bg-pitch-700 text-left text-xs uppercase tracking-wide text-white">
-            <th className="px-4 py-3">#</th>
-            <th className="px-4 py-3">Team</th>
-            <th className="px-3 py-3 text-center">P</th>
-            <th className="px-3 py-3 text-center">W</th>
-            <th className="px-3 py-3 text-center">L</th>
-            <th className="px-3 py-3 text-center">T</th>
-            <th className="px-3 py-3 text-center">NR</th>
-            <th className="px-3 py-3 text-center font-bold">Pts</th>
-            <th className="px-4 py-3 text-right">NRR</th>
+          <tr className="border-b-2 border-gold-400 bg-night-900 text-left text-[11px] uppercase tracking-wider text-pitch-100/90">
+            <th className="px-4 py-3 font-semibold">#</th>
+            <th className="px-4 py-3 font-semibold">Team</th>
+            <th className="px-3 py-3 text-center font-semibold">P</th>
+            <th className="px-3 py-3 text-center font-semibold">W</th>
+            <th className="px-3 py-3 text-center font-semibold">L</th>
+            <th className="px-3 py-3 text-center font-semibold">T</th>
+            <th className="px-3 py-3 text-center font-semibold">NR</th>
+            <th className="px-3 py-3 text-center font-bold text-gold-300">Pts</th>
+            <th className="px-4 py-3 text-right font-semibold">NRR</th>
           </tr>
         </thead>
         <tbody>
@@ -264,20 +331,36 @@ function PointsTable({ standings, hasMatches }) {
               key={s.teamId}
               className={`border-b border-slate-100 ${
                 i % 2 ? 'bg-slate-50/60' : 'bg-white'
-              } hover:bg-pitch-50`}
+              } transition-colors hover:bg-pitch-50`}
             >
-              <td className="px-4 py-3 text-slate-400">{i + 1}</td>
-              <td className="px-4 py-3 font-semibold text-slate-800">{s.name}</td>
-              <td className="px-3 py-3 text-center font-mono tabular-nums">{s.played}</td>
-              <td className="px-3 py-3 text-center font-mono tabular-nums">{s.won}</td>
-              <td className="px-3 py-3 text-center font-mono tabular-nums">{s.lost}</td>
-              <td className="px-3 py-3 text-center font-mono tabular-nums">{s.tied}</td>
-              <td className="px-3 py-3 text-center font-mono tabular-nums">{s.noResult}</td>
-              <td className="px-3 py-3 text-center font-mono font-bold tabular-nums text-pitch-800">
+              <td className="px-4 py-3">
+                <span
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-score text-xs font-bold ${
+                    RANK_CHIPS[i] || 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {i + 1}
+                </span>
+              </td>
+              <td className="px-4 py-3">
+                <span className="flex items-center gap-2.5">
+                  <TeamBadge name={s.name} className="h-7 w-7 text-[10px]" />
+                  <span className="font-semibold text-slate-800">{s.name}</span>
+                  {i === 0 && hasMatches && (
+                    <TrophyIcon className="h-4 w-4 shrink-0" />
+                  )}
+                </span>
+              </td>
+              <td className="px-3 py-3 text-center font-score tabular-nums">{s.played}</td>
+              <td className="px-3 py-3 text-center font-score tabular-nums">{s.won}</td>
+              <td className="px-3 py-3 text-center font-score tabular-nums">{s.lost}</td>
+              <td className="px-3 py-3 text-center font-score tabular-nums">{s.tied}</td>
+              <td className="px-3 py-3 text-center font-score tabular-nums">{s.noResult}</td>
+              <td className="px-3 py-3 text-center font-score text-base font-bold tabular-nums text-pitch-800">
                 {s.points}
               </td>
               <td className="px-4 py-3 text-right">
-                <NRRValue value={s.nrr} formatted={formatNRR(s.nrr)} />
+                <NRRPill value={s.nrr} />
               </td>
             </tr>
           ))}
@@ -285,7 +368,8 @@ function PointsTable({ standings, hasMatches }) {
       </table>
       {!hasMatches && (
         <p className="p-4 text-center text-xs text-slate-400">
-          No matches recorded yet — all NRR values are “–”.
+          No matches recorded yet — every NRR is still “–”. The season starts with
+          the first ball!
         </p>
       )}
     </div>
@@ -334,16 +418,19 @@ function AddMatch({ teams, onAdd }) {
   };
 
   return (
-    <Card className="p-5 lg:col-span-3">
-      <SectionTitle sub="Pick two teams, enter both innings, set the status and result.">
-        Add Match
-      </SectionTitle>
+    <Card className="p-5">
+      <div className="flex items-start gap-2.5">
+        <TrophyIcon className="mt-0.5 h-7 w-7 shrink-0" />
+        <SectionTitle sub="Pick two teams, punch in both innings, set the status and call the result.">
+          Add Match
+        </SectionTitle>
+      </div>
 
       <div className="grid gap-3 md:grid-cols-3">
         <Field label="Team A">
           <Select
             value={form.teamA}
-            onChange={(e) => setForm({ ...form, teamA: e.target.value })}
+            onChange={(e) => setForm({ ...form, teamA: e.target.value, result: '' })}
           >
             <option value="">Select…</option>
             {teams.map((t) => (
@@ -356,7 +443,7 @@ function AddMatch({ teams, onAdd }) {
         <Field label="Team B">
           <Select
             value={form.teamB}
-            onChange={(e) => setForm({ ...form, teamB: e.target.value })}
+            onChange={(e) => setForm({ ...form, teamB: e.target.value, result: '' })}
           >
             <option value="">Select…</option>
             {teams.map((t) => (
@@ -382,7 +469,7 @@ function AddMatch({ teams, onAdd }) {
 
       {form.teamA && form.teamB && form.teamA === form.teamB && (
         <p className="mt-2 text-xs font-medium text-red-600">
-          Team A and Team B must be different.
+          Team A and Team B must be different — a team can't play itself!
         </p>
       )}
 
@@ -391,14 +478,14 @@ function AddMatch({ teams, onAdd }) {
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <InningsForm
               title={teamLabel(teams, form.teamA, 'Team A')}
-              accent={ACCENT_A}
+              accent={ACCENTS.a}
               value={form.inningsA}
               errors={errorsA}
               onChange={(v) => setForm({ ...form, inningsA: v })}
             />
             <InningsForm
               title={teamLabel(teams, form.teamB, 'Team B')}
-              accent={ACCENT_B}
+              accent={ACCENTS.b}
               value={form.inningsB}
               errors={errorsB}
               onChange={(v) => setForm({ ...form, inningsB: v })}
@@ -429,13 +516,13 @@ function AddMatch({ teams, onAdd }) {
         </>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={submit} disabled={!canAdd}>
           Add match
         </Button>
         {!canAdd && teamsChosen && form.status === 'Completed' && (
-          <span className="ml-3 text-xs text-slate-400">
-            Fix innings inputs and pick a result to add.
+          <span className="text-xs text-slate-400">
+            Almost there — fix the innings inputs and pick a result to add.
           </span>
         )}
       </div>
@@ -444,9 +531,19 @@ function AddMatch({ teams, onAdd }) {
 }
 
 // ---------------------------------------------------------------------------
-function MatchList({ matches, teamName, onDelete, onUpdate, teams }) {
+function MatchList({ matches, teamName, onDelete, onUpdate }) {
   if (matches.length === 0) {
-    return <p className="text-sm text-slate-400">No matches added yet.</p>;
+    return (
+      <div className="flex flex-col items-center gap-1 py-8 text-center">
+        <EmptyNets className="h-24 w-auto" />
+        <p className="text-sm font-medium text-slate-500">
+          No matches yet — the toss is still in the air!
+        </p>
+        <p className="text-xs text-slate-400">
+          Add a match above and watch the points table come alive.
+        </p>
+      </div>
+    );
   }
   return (
     <ul className="space-y-2">
@@ -455,7 +552,6 @@ function MatchList({ matches, teamName, onDelete, onUpdate, teams }) {
           key={m.id}
           match={m}
           teamName={teamName}
-          teams={teams}
           onDelete={() => onDelete(m.id)}
           onUpdate={onUpdate}
         />
@@ -464,7 +560,7 @@ function MatchList({ matches, teamName, onDelete, onUpdate, teams }) {
   );
 }
 
-function MatchRow({ match, teamName, teams, onDelete, onUpdate }) {
+function MatchRow({ match, teamName, onDelete, onUpdate }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(match);
 
@@ -491,17 +587,34 @@ function MatchRow({ match, teamName, teams, onDelete, onUpdate }) {
 
   if (!editing) {
     return (
-      <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-3">
-        <div>
-          <div className="font-medium text-slate-700">
-            {teamName(match.teamA)} <span className="text-slate-400">vs</span>{' '}
-            {teamName(match.teamB)}
+      <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-pitch-200 hover:bg-pitch-50/40">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex shrink-0 -space-x-2">
+            <TeamBadge
+              name={teamName(match.teamA)}
+              className="h-9 w-9 text-xs ring-2 ring-white"
+            />
+            <TeamBadge
+              name={teamName(match.teamB)}
+              className="h-9 w-9 text-xs ring-2 ring-white"
+            />
+          </span>
+          <div className="min-w-0">
+            <div className="truncate font-semibold text-slate-800">
+              {teamName(match.teamA)}{' '}
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                vs
+              </span>{' '}
+              {teamName(match.teamB)}
+            </div>
+            <div className="mt-0.5 font-score text-xs tabular-nums text-slate-500">
+              {summary}
+            </div>
           </div>
-          <div className="mt-0.5 font-mono text-xs text-slate-500">{summary}</div>
         </div>
         <div className="flex items-center gap-3">
           <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
               match.status === 'Completed'
                 ? 'bg-pitch-100 text-pitch-800'
                 : 'bg-amber-100 text-amber-800'
@@ -514,13 +627,15 @@ function MatchRow({ match, teamName, teams, onDelete, onUpdate }) {
               setDraft(match);
               setEditing(true);
             }}
-            className="text-xs font-medium text-pitch-700 hover:text-pitch-900"
+            className="rounded-lg px-2 py-1 text-xs font-semibold text-pitch-700 transition hover:bg-pitch-100 hover:text-pitch-900"
+            aria-label={`Edit match ${teamName(match.teamA)} vs ${teamName(match.teamB)}`}
           >
             Edit
           </button>
           <button
             onClick={onDelete}
-            className="text-xs font-medium text-red-500 hover:text-red-700"
+            className="rounded-lg px-2 py-1 text-xs font-semibold text-red-500 transition hover:bg-red-50 hover:text-red-700"
+            aria-label={`Delete match ${teamName(match.teamA)} vs ${teamName(match.teamB)}`}
           >
             Delete
           </button>
@@ -530,9 +645,28 @@ function MatchRow({ match, teamName, teams, onDelete, onUpdate }) {
   }
 
   return (
-    <li className="rounded-lg border border-pitch-300 bg-pitch-50/40 p-4">
-      <div className="mb-3 font-medium text-slate-700">
-        {teamName(match.teamA)} vs {teamName(match.teamB)}
+    <li className="rounded-xl border border-pitch-300 bg-pitch-50/40 p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="flex shrink-0 -space-x-2">
+          <TeamBadge
+            name={teamName(match.teamA)}
+            className="h-8 w-8 text-[10px] ring-2 ring-white"
+          />
+          <TeamBadge
+            name={teamName(match.teamB)}
+            className="h-8 w-8 text-[10px] ring-2 ring-white"
+          />
+        </span>
+        <span className="font-semibold text-slate-800">
+          {teamName(match.teamA)}{' '}
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            vs
+          </span>{' '}
+          {teamName(match.teamB)}
+        </span>
+        <span className="rounded-full bg-gold-200 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-night-900">
+          Editing
+        </span>
       </div>
       <div className="mb-3 max-w-xs">
         <Field label="Match status">
@@ -556,14 +690,14 @@ function MatchRow({ match, teamName, teams, onDelete, onUpdate }) {
           <div className="grid gap-4 md:grid-cols-2">
             <InningsForm
               title={teamName(match.teamA)}
-              accent={ACCENT_A}
+              accent={ACCENTS.a}
               value={draft.inningsA}
               errors={errorsA}
               onChange={(v) => setDraft({ ...draft, inningsA: v })}
             />
             <InningsForm
               title={teamName(match.teamB)}
-              accent={ACCENT_B}
+              accent={ACCENTS.b}
               value={draft.inningsB}
               errors={errorsB}
               onChange={(v) => setDraft({ ...draft, inningsB: v })}

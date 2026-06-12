@@ -5,6 +5,7 @@ import History from './components/History.jsx';
 import { DEFAULT_POINTS } from './nrr.js';
 import { blankInnings, fromLegacy } from './innings.js';
 import { loadState, saveState, loadHistory, saveHistory } from './storage.js';
+import { BallIcon, TrophyIcon, ClockIcon, StadiumHero } from './assets.jsx';
 
 const uid = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID
@@ -12,9 +13,9 @@ const uid = () =>
     : `id-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 
 const TABS = [
-  { id: 'single', label: 'Single Match', icon: '🏏' },
-  { id: 'tournament', label: 'Tournament', icon: '🏆' },
-  { id: 'history', label: 'History', icon: '🕓' },
+  { id: 'single', label: 'Single Match', Icon: BallIcon },
+  { id: 'tournament', label: 'Tournament', Icon: TrophyIcon },
+  { id: 'history', label: 'History', Icon: ClockIcon },
 ];
 
 const defaultSingle = () => ({
@@ -42,7 +43,9 @@ export default function App() {
   const [tournamentState, setTournamentState] = useState(() => {
     const t = loadState('tournament', defaultTournament());
     return {
+      ...defaultTournament(),
       ...t,
+      points: { ...DEFAULT_POINTS, ...(t.points || {}) },
       matches: (t.matches || []).map((m) => ({
         ...m,
         inningsA: fromLegacy(m.inningsA),
@@ -50,7 +53,13 @@ export default function App() {
       })),
     };
   });
-  const [history, setHistory] = useState(() => loadHistory());
+  const [history, setHistory] = useState(() =>
+    loadHistory().map((h) => ({
+      ...h,
+      inningsA: fromLegacy(h.inningsA),
+      inningsB: fromLegacy(h.inningsB),
+    }))
+  );
 
   useEffect(() => saveState('single', singleState), [singleState]);
   useEffect(() => saveState('tournament', tournamentState), [tournamentState]);
@@ -65,64 +74,83 @@ export default function App() {
     setSingleState({
       teamAName: h.teamAName,
       teamBName: h.teamBName,
-      inningsA: h.inningsA,
-      inningsB: h.inningsB,
+      inningsA: fromLegacy(h.inningsA),
+      inningsB: fromLegacy(h.inningsB),
     });
     setTab('single');
   };
 
   return (
-    <div className="min-h-screen">
-      {/* Header */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-pitch-800 via-pitch-700 to-pitch-600 text-white">
-        <div className="pointer-events-none absolute inset-0 opacity-10">
-          <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full border-[10px] border-white" />
-          <div className="absolute right-24 top-6 h-24 w-24 rounded-full border-[6px] border-white" />
-        </div>
-        <div className="relative mx-auto max-w-6xl px-4 py-7">
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15 text-2xl shadow-inner">
-              🏏
-            </span>
+    <div className="flex min-h-screen flex-col">
+      {/* Hero header — night match under the floodlights */}
+      <header className="relative overflow-hidden bg-gradient-to-b from-night-950 via-night-900 to-pitch-800 text-white">
+        <StadiumHero className="pointer-events-none absolute inset-x-0 bottom-0 h-full w-full opacity-30" />
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-night-950/30 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-9 sm:pb-16 sm:pt-12">
+          <div className="flex items-start gap-4">
+            <BallIcon className="mt-1 h-10 w-10 shrink-0 animate-ball-bounce drop-shadow-lg sm:h-12 sm:w-12" />
             <div>
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-                Cricket Run Rate Calculator
+              <h1 className="text-2xl font-extrabold tracking-tight drop-shadow sm:text-3xl">
+                Cricket NRR Calculator
               </h1>
-              <p className="text-sm text-pitch-100">
-                Simple, accurate Net Run Rate for matches &amp; tournaments
+              <p className="mt-1 max-w-xl text-sm text-pitch-100/90 sm:text-base">
+                Net Run Rate without the headache — the umpire&apos;s finger never
+                goes up on your maths.
               </p>
             </div>
+          </div>
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-night-950/60 px-3.5 py-1.5 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 animate-glow-pulse rounded-full bg-gold-300" aria-hidden="true" />
+            <span className="led led-dim text-[11px] sm:text-xs">
+              NRR = (runs scored &divide; overs faced) &minus; (runs conceded &divide; overs bowled)
+            </span>
           </div>
         </div>
       </header>
 
       {/* Sticky tab bar */}
-      <nav className="sticky top-0 z-20 border-b border-pitch-100 bg-white/90 shadow-sm backdrop-blur">
-        <div className="mx-auto flex max-w-6xl gap-1 px-2 sm:px-4">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-1.5 px-3 py-3 text-sm font-medium transition sm:px-4 ${
-                tab === t.id ? 'text-pitch-700' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <span>{t.icon}</span>
-              {t.label}
-              {t.id === 'history' && history.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-pitch-100 px-1.5 text-xs font-semibold text-pitch-700">
-                  {history.length}
-                </span>
-              )}
-              {tab === t.id && (
-                <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-pitch-600" />
-              )}
-            </button>
-          ))}
+      <nav
+        aria-label="Calculator sections"
+        className="sticky top-0 z-20 border-b border-pitch-100 bg-white/85 shadow-sm backdrop-blur"
+      >
+        <div className="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-2 py-2 sm:gap-2 sm:px-4">
+          {TABS.map(({ id, label, Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-pitch-300 sm:px-4 ${
+                  active
+                    ? 'bg-pitch-600 text-white shadow-glow'
+                    : 'text-slate-600 hover:bg-pitch-50 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+                {id === 'history' && history.length > 0 && (
+                  <span
+                    className={`ml-0.5 rounded-full px-1.5 py-px font-score text-xs font-bold tabular-nums ${
+                      active ? 'bg-gold-300 text-night-900' : 'bg-gold-200 text-night-800'
+                    }`}
+                    aria-label={`${history.length} saved ${history.length === 1 ? 'match' : 'matches'}`}
+                  >
+                    {history.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      {/* key={tab} replays each Card's rise-in animation on tab switch */}
+      <main key={tab} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         {tab === 'single' && (
           <SingleMatch
             state={singleState}
@@ -143,10 +171,16 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 py-8 text-center text-xs text-slate-400">
-        Net Run Rate = (runs scored ÷ overs faced) − (runs conceded ÷ overs bowled).
-        Super Overs and no-result matches are excluded. Everything is saved only on
-        your device and auto-clears after 8 hours.
+      {/* Scoreboard footer strip */}
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-8 pt-2">
+        <div className="scoreboard flex flex-col items-center gap-1.5 px-4 py-3.5 text-center sm:flex-row sm:justify-between sm:gap-4 sm:text-left">
+          <p className="led led-dim text-[11px] sm:text-xs">
+            NRR = (runs scored &divide; overs faced) &minus; (runs conceded &divide; overs bowled)
+          </p>
+          <p className="led led-dim text-[11px] opacity-80 sm:text-xs">
+            Scores stay on your device and walk back to the pavilion after 8 hours.
+          </p>
+        </div>
       </footer>
     </div>
   );

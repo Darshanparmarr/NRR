@@ -29,7 +29,7 @@ export function parseOvers(oversStr) {
   // Exactly: one-or-more digits, optionally a dot followed by ONE digit.
   // This rejects "47.30" (two digits), "-5", "4.5.6", "abc", "47." etc.
   if (!/^\d+(\.\d)?$/.test(s)) {
-    throw new OversError(`Invalid overs "${s}". Use O.B format, e.g. 47.3 (balls 0–5).`);
+    throw new OversError(`Invalid overs "${s}". Overs must be a whole number (balls 0–5).`);
   }
 
   const [wholeStr, ballStr = '0'] = s.split('.');
@@ -308,7 +308,7 @@ export function validateInnings(innings) {
   try {
     allottedDec = oversToDecimal(allotted);
     if (allottedDec <= 0) {
-      errors.push({ field: 'allotted', message: 'Allotted overs must be greater than 0.' });
+      errors.push({ field: 'allotted', message: 'Match overs must be greater than 0.' });
     }
   } catch (e) {
     errors.push({ field: 'allotted', message: e.message });
@@ -325,14 +325,14 @@ export function validateInnings(innings) {
     if (allottedDec !== null && oversDec > allottedDec + 1e-9) {
       errors.push({
         field: 'overs',
-        message: `Overs faced (${oversToDecimalNice(overs)}) cannot exceed allotted overs.`,
+        message: `Overs played (${oversToDecimalNice(overs)}) cannot exceed the match overs.`,
       });
     }
     // 0 overs faced but runs scored, and not all out, is impossible.
     if (oversDec <= 0 && !allOut && !Number.isNaN(runsNum) && runsNum > 0) {
       errors.push({
         field: 'overs',
-        message: 'Overs faced is 0 but runs were scored.',
+        message: 'Overs played is 0 but runs were scored.',
       });
     }
   }

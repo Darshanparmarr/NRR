@@ -2,12 +2,75 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  scroll-behavior: smooth;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-cream font-sans text-slate-800 antialiased;
+    /* Soft top glow + ultra-subtle mowed-outfield stripes */
+    background-image:
+      radial-gradient(1100px 420px at 50% -80px, rgba(38, 138, 68, 0.1), transparent 70%),
+      repeating-linear-gradient(
+        90deg,
+        rgba(38, 138, 68, 0.045) 0px,
+        rgba(38, 138, 68, 0.045) 72px,
+        rgba(38, 138, 68, 0) 72px,
+        rgba(38, 138, 68, 0) 144px
+      );
+  }
 }
 
-body {
-  @apply bg-pitch-50 text-slate-800 antialiased;
+@layer components {
+  /* Dark LED stadium-scoreboard panel */
+  .scoreboard {
+    @apply rounded-2xl border border-night-700 bg-night-950 text-white;
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    box-shadow:
+      inset 0 2px 14px rgba(0, 0, 0, 0.55),
+      0 10px 30px -12px rgba(6, 18, 9, 0.5);
+  }
+  .led {
+    @apply font-score tracking-wide;
+  }
+  .led-green {
+    color: #7df2a4;
+    text-shadow: 0 0 14px rgba(125, 242, 164, 0.55);
+  }
+  .led-red {
+    color: #ff8a78;
+    text-shadow: 0 0 14px rgba(255, 138, 120, 0.5);
+  }
+  .led-gold {
+    color: #ffd76a;
+    text-shadow: 0 0 14px rgba(255, 215, 106, 0.5);
+  }
+  .led-dim {
+    color: #9fb8a8;
+  }
+}
+
+/* Stumps "wicket falls" animation (used by StumpsIcon broken state) */
+.bail-left,
+.bail-right,
+.stump-mid {
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+.stumps-broken .bail-left {
+  transform: translate(-9px, -13px) rotate(-55deg);
+}
+.stumps-broken .bail-right {
+  transform: translate(8px, -9px) rotate(48deg);
+}
+.stumps-broken .stump-mid {
+  transform: rotate(8deg);
+  transform-origin: 32px 58px;
 }
 
 /* Hide number-input spinners for a cleaner look. */
